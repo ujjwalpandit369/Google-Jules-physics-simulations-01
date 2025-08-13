@@ -1,0 +1,122 @@
+<!-- Simulation Content -->
+<canvas id="sim-canvas"></canvas>
+
+<!-- Simulation Script -->
+<script>
+{
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const grid_size = 20;
+    let nodes, params, time = 0;
+
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+    }
+
+    function resetSimulation() {
+        resizeCanvas();
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        nodes = [];
+        for (let y = 0; y < grid_size; y++) {
+            for (let x = 0; x < grid_size; x++) {
+                nodes.push({
+                    orig_x: x / (grid_size - 1) * rect.width,
+                    orig_y: y / (grid_size - 1) * rect.height,
+                    x: x / (grid_size - 1) * rect.width,
+                    y: y / (grid_size - 1) * rect.height,
+                });
+            }
+        }
+    }
+
+    window.updateSimulationParams = function(newParams) {
+        params = { ...params, ...newParams };
+        resetSimulation();
+    };
+
+    function animate() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const centerX = rect.width / 2;
+        const centerY = rect.height / 2;
+        const wormhole_offset = params.wormhole_separation * 100;
+
+        // Update node positions
+        for (const node of nodes) {
+            const dx = node.orig_x - centerX;
+            const dy = node.orig_y - centerY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            const strength = Math.exp(-dist / (params.mass * 50)) * params.deformation;
+
+            // Wormhole effect: pull towards center, but also towards a second point
+            const pull_x = centerX + Math.cos(time + dist/50) * wormhole_offset;
+            const pull_y = centerY + Math.sin(time + dist/50) * wormhole_offset;
+
+            const wdx = node.orig_x - pull_x;
+            const wdy = node.orig_y - pull_y;
+            const wdist = Math.sqrt(wdx*wdx + wdy*wdy);
+            const w_strength = Math.exp(-wdist / (params.mass * 50)) * params.deformation;
+
+            node.x = node.orig_x * (1 - strength - w_strength) + centerX * strength + pull_x * w_strength;
+            node.y = node.orig_y * (1 - strength - w_strength) + centerY * strength + pull_y * w_strength;
+        }
+
+        // Drawing
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+        ctx.lineWidth = 1;
+
+        for (let y = 0; y < grid_size; y++) {
+            for (let x = 0; x < grid_size; x++) {
+                const node = nodes[y * grid_size + x];
+                if (x < grid_size - 1) {
+                    const right_node = nodes[y * grid_size + x + 1];
+                    ctx.beginPath();
+                    ctx.moveTo(node.x, node.y);
+                    ctx.lineTo(right_node.x, right_node.y);
+                    ctx.stroke();
+                }
+                if (y < grid_size - 1) {
+                    const bottom_node = nodes[(y + 1) * grid_size + x];
+                    ctx.beginPath();
+                    ctx.moveTo(node.x, node.y);
+                    ctx.lineTo(bottom_node.x, bottom_node.y);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // Draw "singularities"
+        ctx.fillStyle = 'black';
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, 5, 0, 2 * Math.PI);
+        ctx.fill();
+
+        ctx.fillStyle = '#ff5733';
+        ctx.beginPath();
+        ctx.arc(centerX + Math.cos(time + 1) * wormhole_offset, centerY + Math.sin(time + 1) * wormhole_offset, 5, 0, 2 * Math.PI);
+        ctx.fill();
+
+        time += 0.01;
+        requestAnimationFrame(animate);
+    }
+
+    // Initial setup
+    params = {
+        mass: parseFloat(window.SIM_CONFIG.default1),
+        deformation: parseFloat(window.SIM_CONFIG.default2),
+        wormhole_separation: parseFloat(window.SIM_CONFIG.default3)
+    };
+
+    window.addEventListener('resize', resetSimulation);
+    resetSimulation();
+    animate();
+}
+</script>

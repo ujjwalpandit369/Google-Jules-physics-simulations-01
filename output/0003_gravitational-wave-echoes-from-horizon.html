@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <style>
+        :root {
+            --primary-bg: #f0f2f5;
+            --secondary-bg: #ffffff;
+            --text-color: #1c1e21;
+            --primary-color: #0866ff;
+            --border-color: #dce1e6;
+            --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            --box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        body {
+            font-family: var(--font-family);
+            background-color: var(--primary-bg);
+            color: var(--text-color);
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .main-content {
+            flex: 3;
+            min-width: 600px;
+        }
+        .sidebar {
+            flex: 1;
+            min-width: 300px;
+        }
+        .box {
+            background: var(--secondary-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: var(--box-shadow);
+        }
+        h1, h2, h3 {
+            color: var(--primary-color);
+            margin-top: 0;
+        }
+        h1 {
+            font-size: 2em;
+            margin-bottom: 0.5em;
+        }
+        h2 {
+            font-size: 1.5em;
+            border-bottom: 2px solid var(--primary-bg);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        p {
+            margin-bottom: 1em;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        th {
+            background-color: var(--primary-bg);
+        }
+        .param-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .param-control label {
+            flex-basis: 120px;
+            font-weight: bold;
+            position: relative;
+        }
+        .param-control input[type="range"] {
+            flex-grow: 1;
+        }
+        .param-control span {
+            min-width: 50px;
+            text-align: right;
+            font-family: monospace;
+        }
+        .tooltip {
+            visibility: hidden;
+            width: 200px;
+            background-color: #555;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .param-control label:hover .tooltip {
+            visibility: visible;
+            opacity: 1;
+        }
+        .example-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background-color 0.2s;
+        }
+        .btn:hover {
+            background-color: #0655d3;
+        }
+        .collapsible {
+            background-color: var(--primary-bg);
+            cursor: pointer;
+            padding: 18px;
+            width: 100%;
+            border: none;
+            text-align: left;
+            outline: none;
+            font-size: 1.2em;
+            font-weight: bold;
+            color: var(--primary-color);
+            border-radius: 5px;
+        }
+        .collapsible:after {
+            content: '\\002B'; /* Plus sign */
+            float: right;
+        }
+        .collapsible.active:after {
+            content: "\\2212"; /* Minus sign */
+        }
+        .full-explanation-content {
+            padding: 0 18px;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+            background-color: var(--secondary-bg);
+            border: 1px solid var(--border-color);
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+        }
+        #sim-canvas {
+            width: 100%;
+            height: auto;
+            aspect-ratio: 16 / 9;
+            background: #000;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="main-content">
+            <div class="box">
+                <h1>{{ title }}</h1>
+                <p id="short_desc">{{ short_desc }}</p>
+            </div>
+            <div class="box">
+                <!-- Simulation Canvas and Script will be injected here -->
+                {{ simulation_content }}
+            </div>
+            <div class="box">
+                <button type="button" class="collapsible">Full Explanation</button>
+                <div class="full-explanation-content" id="full_explanation_container">
+                    <!-- Content will be lazy-loaded here -->
+                </div>
+            </div>
+        </div>
+        <div class="sidebar">
+            <div class="box">
+                <h2>Beginner's Guide</h2>
+                <div id="beginners_guide">
+                    {{ beginners_guide_html }}
+                </div>
+            </div>
+            <div class="box" id="params_box">
+                <h2>Parameters & Numbers</h2>
+                <!-- Parameter controls will be generated by JS -->
+            </div>
+            <div class="box">
+                <h2>Try This!</h2>
+                <div class="example-buttons" id="example_buttons_container">
+                    <!-- Example buttons will be generated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Injected by Python generator
+        window.SIM_CONFIG = {{ sim_config_json }};
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const config = window.SIM_CONFIG;
+            const paramsBox = document.getElementById('params_box');
+            const examplesContainer = document.getElementById('example_buttons_container');
+            const paramValues = {};
+
+            // Populate Parameters
+            for (let i = 1; i <= 3; i++) {
+                const paramName = config[`param${i}`];
+                if (paramName) {
+                    const controlDiv = document.createElement('div');
+                    controlDiv.className = 'param-control';
+
+                    const label = document.createElement('label');
+                    label.textContent = paramName;
+                    // Basic tooltip for now, can be expanded
+                    const tooltip = document.createElement('span');
+                    tooltip.className = 'tooltip';
+                    tooltip.textContent = `Controls the ${paramName} of the simulation.`;
+                    label.appendChild(tooltip);
+
+                    // For simplicity, all params are ranges. Can be improved.
+                    const slider = document.createElement('input');
+                    slider.type = 'range';
+                    slider.id = `param_${paramName}`;
+                    slider.min = 0; // Placeholder
+                    slider.max = 200; // Placeholder
+                    slider.value = config[`default${i}`] * 100; // Assuming default is a factor
+
+                    const valueSpan = document.createElement('span');
+                    valueSpan.id = `value_${paramName}`;
+                    valueSpan.textContent = config[`default${i}`];
+
+                    paramValues[paramName] = parseFloat(config[`default${i}`]);
+
+                    slider.addEventListener('input', () => {
+                        const val = parseFloat(slider.value) / 100;
+                        valueSpan.textContent = val.toFixed(2);
+                        paramValues[paramName] = val;
+                        if(window.updateSimulationParams) {
+                            window.updateSimulationParams(paramValues);
+                        }
+                    });
+
+                    controlDiv.appendChild(label);
+                    controlDiv.appendChild(slider);
+                    controlDiv.appendChild(valueSpan);
+                    paramsBox.appendChild(controlDiv);
+                }
+            }
+
+            // Populate Example Buttons
+            for (let i = 1; i <= 3; i++) {
+                const exampleSetStr = config[`example_set${i}`];
+                if (exampleSetStr) {
+                    const [jsonPart, observation] = exampleSetStr.split(';');
+                    const params = JSON.parse(jsonPart.replace(/'/g, '"'));
+
+                    const button = document.createElement('button');
+                    button.className = 'btn';
+                    button.textContent = `Example ${i}`;
+                    button.title = observation.trim().replace(/"/g, '');
+
+                    button.addEventListener('click', () => {
+                        Object.keys(params).forEach(pName => {
+                            const slider = document.getElementById(`param_${pName}`);
+                            const valueSpan = document.getElementById(`value_${pName}`);
+                            if(slider && valueSpan) {
+                                const val = params[pName];
+                                slider.value = val * 100;
+                                valueSpan.textContent = val;
+                                paramValues[pName] = val;
+                            }
+                        });
+                        if(window.updateSimulationParams) {
+                            window.updateSimulationParams(paramValues);
+                        }
+                    });
+                    examplesContainer.appendChild(button);
+                }
+            }
+
+            // Collapsible section logic
+            const coll = document.querySelector(".collapsible");
+            coll.addEventListener("click", function() {
+                this.classList.toggle("active");
+                const content = this.nextElementSibling;
+                if (content.style.maxHeight){
+                    content.style.maxHeight = null;
+                } else {
+                    // Lazy load content if not already loaded
+                    if (!content.dataset.loaded) {
+                        loadFullExplanation(content);
+                        content.dataset.loaded = "true";
+                    }
+                    content.style.maxHeight = content.scrollHeight + "px";
+                }
+            });
+        });
+
+        function loadFullExplanation(container) {
+            const fullTextPath = window.SIM_CONFIG.full_text_file;
+            fetch(fullTextPath)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Full text file not found.');
+                    }
+                    return response.text();
+                })
+                .then(text => {
+                    // Simple markdown to HTML conversion
+                    let html = text.replace(/\\n/g, '<br>');
+                    container.innerHTML = `<p>${html}</p>`;
+                })
+                .catch(error => {
+                    console.warn(error.message, 'Using long_desc_md as fallback.');
+                    // Fallback to long_desc_md
+                    let html = window.SIM_CONFIG.long_desc_md.replace(/\\n/g, '<br>');
+                    container.innerHTML = `<p>${html}</p>`;
+                })
+                .finally(() => {
+                    // Re-adjust max-height after content is loaded
+                    if (container.style.maxHeight !== "0px") {
+                         container.style.maxHeight = container.scrollHeight + "px";
+                    }
+                });
+        }
+    </script>
+
+    <!-- Specific simulation script will be injected here -->
+    {{ simulation_script }}
+
+</body>
+</html>

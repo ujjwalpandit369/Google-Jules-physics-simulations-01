@@ -1,0 +1,118 @@
+<!-- Simulation Content -->
+<canvas id="sim-canvas"></canvas>
+
+<!-- Simulation Script -->
+<script>
+{
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let particles;
+    let bh, params;
+    const maxParticles = 1000;
+
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+    }
+
+    function resetSimulation() {
+        resizeCanvas();
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        bh = { x: rect.width / 2, y: rect.height / 2, mass: params.bh_mass * 1000 };
+        particles = [];
+    }
+
+    window.updateSimulationParams = function(newParams) {
+        params = { ...params, ...newParams };
+        resetSimulation();
+    };
+
+    function emitParticles() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const n_emit = params.emission_rate;
+        for(let i=0; i < n_emit && particles.length < maxParticles; i++) {
+            const angle = Math.random() * 0.2 - 0.1;
+            particles.push({
+                x: 10,
+                y: rect.height / 2 + (Math.random() - 0.5) * 50,
+                vx: 3,
+                vy: (Math.random() - 0.5) * 1 + angle,
+                life: 255
+            });
+        }
+    }
+
+    function animate() {
+        // Physics
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+
+            const dx = bh.x - p.x;
+            const dy = bh.y - p.y;
+            const distSq = Math.max(100, dx * dx + dy * dy);
+            const dist = Math.sqrt(distSq);
+
+            const force = bh.mass / distSq;
+            p.vx += force * (dx / dist);
+            p.vy += force * (dy / dist);
+
+            // Viscosity / Drag
+            p.vx *= params.viscosity;
+            p.vy *= params.viscosity;
+
+            p.x += p.vx;
+            p.y += p.vy;
+
+            p.life -= 0.5;
+            if (p.life <= 0 || dist < 10) {
+                particles.splice(i, 1);
+            }
+        }
+
+        emitParticles();
+
+        // Drawing
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.1)'; // Fading effect
+        ctx.fillRect(0, 0, rect.width, rect.height);
+
+        for (const p of particles) {
+            const speed = p.vx*p.vx + p.vy*p.vy;
+            const r = Math.min(255, 50 + speed * 20);
+            const g = Math.min(255, 50 + speed * 5);
+            const b = Math.max(50, 255 - speed * 10);
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${p.life / 255 * 0.8})`;
+            ctx.fillRect(p.x, p.y, 2, 2);
+        }
+
+        // Draw BH
+        ctx.fillStyle = 'black';
+        ctx.beginPath();
+        ctx.arc(bh.x, bh.y, 10, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 0, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        requestAnimationFrame(animate);
+    }
+
+    // Initial setup
+    params = {
+        bh_mass: parseFloat(window.SIM_CONFIG.default1),
+        emission_rate: parseInt(window.SIM_CONFIG.default2, 10),
+        viscosity: parseFloat(window.SIM_CONFIG.default3)
+    };
+
+    window.addEventListener('resize', resetSimulation);
+    resetSimulation();
+    animate();
+}
+</script>

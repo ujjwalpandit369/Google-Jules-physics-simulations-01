@@ -1,0 +1,132 @@
+<!-- Simulation Content -->
+<canvas id="sim-canvas"></canvas>
+
+<!-- Simulation Script -->
+<script>
+{
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let particle, bh, trail, params;
+
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+    }
+
+    function resetSimulation() {
+        resizeCanvas();
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        bh = {
+            x: rect.width / 2 + params.bh_offset_x * 100,
+            y: rect.height / 2 + params.bh_offset_y * 100,
+            mass: params.mass * 100
+        };
+        particle = {
+            x: 20,
+            y: 20,
+            vx: 1.5,
+            vy: 1.0
+        };
+        trail = [];
+    }
+
+    window.updateSimulationParams = function(newParams) {
+        params = { ...params, ...newParams };
+        resetSimulation();
+    };
+
+    function animate() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+
+        // Find the closest "image" of the black hole in the toroidal space
+        let closest_dx = Infinity;
+        let closest_dy = Infinity;
+
+        for (let i = -1; i <= 1; i++) {
+            for (let j = -1; j <= 1; j++) {
+                const dx = (bh.x + i * rect.width) - particle.x;
+                const dy = (bh.y + j * rect.height) - particle.y;
+                if (dx * dx + dy * dy < closest_dx * closest_dx + closest_dy * closest_dy) {
+                    closest_dx = dx;
+                    closest_dy = dy;
+                }
+            }
+        }
+
+        const distSq = closest_dx * closest_dx + closest_dy * closest_dy;
+        if (distSq < 100) {
+            resetSimulation();
+        } else {
+            const dist = Math.sqrt(distSq);
+            const force = bh.mass / distSq;
+            particle.vx += force * (closest_dx / dist);
+            particle.vy += force * (closest_dy / dist);
+        }
+
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+
+        // Torus boundary conditions
+        if (particle.x < 0) particle.x += rect.width;
+        if (particle.x > rect.width) particle.x -= rect.width;
+        if (particle.y < 0) particle.y += rect.height;
+        if (particle.y > rect.height) particle.y -= rect.height;
+
+        trail.push({x: particle.x, y: particle.y});
+        if (trail.length > 300) trail.shift();
+
+        // Drawing
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        // Draw trail
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if(trail.length > 0) ctx.moveTo(trail[0].x, trail[0].y);
+        for (let i = 1; i < trail.length; i++) {
+            // Don't draw line across wrap-around
+            if (Math.abs(trail[i].x - trail[i-1].x) < rect.width / 2 && Math.abs(trail[i].y - trail[i-1].y) < rect.height / 2) {
+                ctx.lineTo(trail[i].x, trail[i].y);
+            } else {
+                ctx.moveTo(trail[i].x, trail[i].y);
+            }
+        }
+        ctx.stroke();
+
+        // Draw BH and its "ghosts"
+        ctx.fillStyle = 'black';
+        for (let i = -1; i <= 1; i++) {
+            for (let j = -1; j <= 1; j++) {
+                ctx.beginPath();
+                ctx.arc(bh.x + i * rect.width, bh.y + j * rect.height, 10, 0, 2 * Math.PI);
+                ctx.fill();
+            }
+        }
+
+        // Draw particle
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, 4, 0, 2 * Math.PI);
+        ctx.fill();
+
+        requestAnimationFrame(animate);
+    }
+
+    // Initial setup
+    params = {
+        mass: parseFloat(window.SIM_CONFIG.default1),
+        bh_offset_x: parseFloat(window.SIM_CONFIG.default2),
+        bh_offset_y: parseFloat(window.SIM_CONFIG.default3)
+    };
+
+    window.addEventListener('resize', resetSimulation);
+    resetSimulation();
+    animate();
+}
+</script>

@@ -1,0 +1,122 @@
+<!-- Simulation Content -->
+<canvas id="sim-canvas"></canvas>
+
+<!-- Simulation Script -->
+<script>
+{
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let particles, bh, params;
+
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+    }
+
+    function resetSimulation() {
+        resizeCanvas();
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        bh = { x: rect.width / 2, y: rect.height / 2, mass: params.bh_mass * 1000 };
+
+        particles = [];
+        for (let i = 0; i < params.particle_count; i++) {
+            const angle = Math.random() * 2 * Math.PI;
+            const radius = 100 + Math.random() * 50;
+            const tangential_speed = Math.sqrt(bh.mass / radius) * 0.5;
+            particles.push({
+                x: bh.x + radius * Math.cos(angle),
+                y: bh.y + radius * Math.sin(angle),
+                vx: -tangential_speed * Math.sin(angle),
+                vy: tangential_speed * Math.cos(angle),
+                mass: 1
+            });
+        }
+    }
+
+    window.updateSimulationParams = function(newParams) {
+        params = { ...params, ...newParams };
+        // Clamp particle count for performance
+        if (params.particle_count > 150) params.particle_count = 150;
+        resetSimulation();
+    };
+
+    function animate() {
+        // Physics update
+        const dt = 0.1;
+        for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+
+            // BH interaction
+            let dx = bh.x - p.x;
+            let dy = bh.y - p.y;
+            let distSq = dx * dx + dy * dy;
+            if (distSq < 100) { // particle absorbed
+                particles.splice(i, 1);
+                i--;
+                continue;
+            }
+            let force = bh.mass / distSq;
+            p.vx += force * (dx / Math.sqrt(distSq)) * dt;
+            p.vy += force * (dy / Math.sqrt(distSq)) * dt;
+
+            // Particle-particle interaction
+            for (let j = 0; j < particles.length; j++) {
+                if (i === j) continue;
+                const other = particles[j];
+                dx = other.x - p.x;
+                dy = other.y - p.y;
+                distSq = dx * dx + dy * dy;
+                if (distSq < 1) distSq = 1; // prevent division by zero
+                force = (params.gravity_const * other.mass) / distSq;
+                p.vx += force * (dx / Math.sqrt(distSq)) * dt;
+                p.vy += force * (dy / Math.sqrt(distSq)) * dt;
+            }
+        }
+
+        for (const p of particles) {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+        }
+
+        // Drawing
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; // Fading trails
+        ctx.fillRect(0, 0, rect.width, rect.height);
+
+        ctx.fillStyle = 'white';
+        for (const p of particles) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 1.5, 0, 2 * Math.PI);
+            ctx.fill();
+        }
+
+        ctx.fillStyle = 'black';
+        ctx.beginPath();
+        ctx.arc(bh.x, bh.y, 10, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.strokeStyle = 'yellow';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        requestAnimationFrame(animate);
+    }
+
+    // Initial setup
+    params = {
+        bh_mass: parseFloat(window.SIM_CONFIG.default1),
+        particle_count: parseInt(window.SIM_CONFIG.default2, 10),
+        gravity_const: parseFloat(window.SIM_CONFIG.default3)
+    };
+    if (params.particle_count > 150) params.particle_count = 150;
+
+    window.addEventListener('resize', resetSimulation);
+    resetSimulation();
+    animate();
+}
+</script>

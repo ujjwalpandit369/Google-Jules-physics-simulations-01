@@ -1,0 +1,102 @@
+<!-- Simulation Content -->
+<canvas id="sim-canvas"></canvas>
+
+<!-- Simulation Script -->
+<script>
+{
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let particle, bh, trail, params;
+
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+    }
+
+    function resetSimulation() {
+        resizeCanvas();
+        bh = { x: canvas.width / 2 / (window.devicePixelRatio||1), y: canvas.height / 2 / (window.devicePixelRatio||1), mass: params.mass * 100 };
+        particle = {
+            x: bh.x,
+            y: 50,
+            vx: params.initial_velocity,
+            vy: 0
+        };
+        trail = [];
+    }
+
+    window.updateSimulationParams = function(newParams) {
+        params = { ...params, ...newParams };
+        resetSimulation();
+    };
+
+    function animate() {
+        // Update physics
+        const dx = bh.x - particle.x;
+        const dy = bh.y - particle.y;
+        const distSq = dx * dx + dy * dy;
+        const dist = Math.sqrt(distSq);
+
+        if (dist < 10) { // Absorbed by BH
+            resetSimulation();
+        } else {
+            const force = bh.mass / distSq;
+            // Add a pseudo-GR precession term
+            const precession = 1.0 + params.precession * 10 / distSq;
+            particle.vx += (force * dx / dist) * precession;
+            particle.vy += (force * dy / dist) * precession;
+
+            particle.x += particle.vx;
+            particle.y += particle.vy;
+
+            trail.push({x: particle.x, y: particle.y});
+            if (trail.length > 200) {
+                trail.shift();
+            }
+        }
+
+        // Draw
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        // Draw Trail
+        ctx.beginPath();
+        ctx.moveTo(trail[0].x, trail[0].y);
+        for (let i = 1; i < trail.length; i++) {
+            ctx.lineTo(trail[i].x, trail[i].y);
+        }
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.stroke();
+
+        // Draw BH
+        ctx.beginPath();
+        ctx.arc(bh.x, bh.y, 10, 0, 2 * Math.PI);
+        ctx.fillStyle = 'black';
+        ctx.fill();
+
+        // Draw Particle
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, 3, 0, 2 * Math.PI);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+
+        requestAnimationFrame(animate);
+    }
+
+    // Initial setup
+    params = {
+        mass: parseFloat(window.SIM_CONFIG.default1),
+        initial_velocity: parseFloat(window.SIM_CONFIG.default2),
+        precession: parseFloat(window.SIM_CONFIG.default3)
+    };
+
+    window.addEventListener('resize', resetSimulation);
+    resetSimulation();
+    animate();
+}
+</script>

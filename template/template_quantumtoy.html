@@ -1,0 +1,105 @@
+<!-- Simulation Content -->
+<canvas id="sim-canvas"></canvas>
+
+<!-- Simulation Script -->
+<script>
+{
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const N = 512; // Grid size
+    let psi_re, psi_im, potential;
+    let params;
+
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+    }
+
+    function resetSimulation() {
+        resizeCanvas();
+        psi_re = new Float32Array(N).fill(0);
+        psi_im = new Float32Array(N).fill(0);
+        potential = new Float32Array(N).fill(0);
+
+        // Create potential barrier
+        const barrier_start = Math.floor(N / 2);
+        const barrier_end = barrier_start + Math.floor(params.barrier_width * N / 10);
+        for(let i = barrier_start; i < barrier_end; i++) {
+            potential[i] = params.barrier_height;
+        }
+
+        // Create initial wave packet (a Gaussian)
+        const initial_pos = N / 4;
+        const sigma = 10;
+        const k = params.particle_energy * 0.5; // Momentum
+        for (let i = 0; i < N; i++) {
+            const dist = i - initial_pos;
+            const envelope = Math.exp(-dist * dist / (2 * sigma * sigma));
+            psi_re[i] = envelope * Math.cos(k * dist);
+            psi_im[i] = envelope * Math.sin(k * dist);
+        }
+    }
+
+    window.updateSimulationParams = function(newParams) {
+        params = { ...params, ...newParams };
+        resetSimulation();
+    };
+
+    function animate() {
+        const dt = 0.01; // Time step
+
+        // FDTD update for Schrödinger equation
+        for (let t = 0; t < 5; t++) { // multiple steps per frame for stability
+            for (let i = 1; i < N - 1; i++) {
+                psi_re[i] += dt * (-(psi_im[i+1] - 2*psi_im[i] + psi_im[i-1]) + potential[i] * psi_im[i]);
+            }
+            for (let i = 1; i < N - 1; i++) {
+                psi_im[i] -= dt * (-(psi_re[i+1] - 2*psi_re[i] + psi_re[i-1]) + potential[i] * psi_re[i]);
+            }
+        }
+
+        // Drawing
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        ctx.strokeStyle = 'rgba(255, 0, 0, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, rect.height);
+        for (let i = 0; i < N; i++) {
+            ctx.lineTo(i / N * rect.width, rect.height - potential[i] * 100);
+        }
+        ctx.stroke();
+        ctx.fillText("Potential Barrier", rect.width - 100, rect.height - 20);
+
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, rect.height - 50);
+        for (let i = 0; i < N; i++) {
+            const probability = psi_re[i] * psi_re[i] + psi_im[i] * psi_im[i];
+            ctx.lineTo(i / N * rect.width, rect.height - 50 - probability * 100);
+        }
+        ctx.stroke();
+        ctx.fillText("Probability Density", 20, rect.height - 20);
+
+        requestAnimationFrame(animate);
+    }
+
+    // Initial setup
+    params = {
+        barrier_height: parseFloat(window.SIM_CONFIG.default1),
+        barrier_width: parseFloat(window.SIM_CONFIG.default2),
+        particle_energy: parseFloat(window.SIM_CONFIG.default3)
+    };
+
+    window.addEventListener('resize', resetSimulation);
+    resetSimulation();
+    animate();
+}
+</script>

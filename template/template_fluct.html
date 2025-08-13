@@ -1,0 +1,88 @@
+<!-- Simulation Content -->
+<canvas id="sim-canvas"></canvas>
+
+<!-- Simulation Script -->
+<script>
+{
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const gridSize = 64;
+    let params, time = 0;
+
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+    }
+
+    function resetSimulation() {
+        resizeCanvas();
+    }
+
+    window.updateSimulationParams = function(newParams) {
+        params = { ...params, ...newParams };
+        resetSimulation();
+    };
+
+    // Basic 2D noise function (not Perlin, but good enough for this)
+    const T = new Uint8Array(512);
+    for(let i=0; i<256; i++) T[i] = T[i+256] = Math.floor(Math.random()*256);
+    function noise(x, y, z) {
+        let i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
+        let X = i & 255, Y = j & 255, Z = k & 255;
+        i = X; j = Y; k = Z;
+        return T[i + T[j + T[k]]] / 255.0;
+    }
+
+    function animate() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const imageData = ctx.createImageData(rect.width * dpr, rect.height * dpr);
+        const data = imageData.data;
+
+        const centerX = gridSize / 2;
+        const centerY = gridSize / 2;
+
+        for (let y = 0; y < rect.height * dpr; y++) {
+            for (let x = 0; x < rect.width * dpr; x++) {
+                const gridX = x / (rect.width * dpr) * gridSize;
+                const gridY = y / (rect.height * dpr) * gridSize;
+
+                const dx = gridX - centerX;
+                const dy = gridY - centerY;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+
+                const proximity_factor = Math.max(0, 1 - dist / (gridSize / 2));
+                const amplitude = params.base_amplitude + params.bh_effect_strength * proximity_factor;
+
+                const noiseVal = noise(gridX * params.zoom, gridY * params.zoom, time);
+                const brightness = Math.floor((noiseVal - 0.5) * 255 * amplitude);
+
+                const pixelIndex = (y * rect.width * dpr + x) * 4;
+                const color = Math.max(0, Math.min(255, 128 + brightness));
+                data[pixelIndex] = color;
+                data[pixelIndex + 1] = color;
+                data[pixelIndex + 2] = color;
+                data[pixelIndex + 3] = 255;
+            }
+        }
+        ctx.putImageData(imageData, 0, 0);
+        time += 0.05;
+
+        requestAnimationFrame(animate);
+    }
+
+    // Initial setup
+    params = {
+        base_amplitude: parseFloat(window.SIM_CONFIG.default1),
+        bh_effect_strength: parseFloat(window.SIM_CONFIG.default2),
+        zoom: parseFloat(window.SIM_CONFIG.default3)
+    };
+
+    window.addEventListener('resize', resetSimulation);
+    resetSimulation();
+    animate();
+}
+</script>

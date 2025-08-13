@@ -1,0 +1,124 @@
+<!-- Simulation Content -->
+<canvas id="sim-canvas"></canvas>
+
+<!-- Simulation Script -->
+<script>
+{
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const gridSize = 80;
+    let u, u_prev, potential;
+    let params;
+
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        // No ctx.scale, we will handle scaling manually for pixel manipulation
+    }
+
+    function getIndex(x, y) {
+        return x + y * gridSize;
+    }
+
+    function resetSimulation() {
+        resizeCanvas();
+        u = new Float32Array(gridSize * gridSize).fill(0);
+        u_prev = new Float32Array(gridSize * gridSize).fill(0);
+        potential = new Float32Array(gridSize * gridSize).fill(1);
+
+        const bh_x = gridSize / 2;
+        const bh_y = gridSize / 2;
+        const bh_radius_sq = (params.bh_size * gridSize / 2) * (params.bh_size * gridSize / 2);
+
+        for (let y = 0; y < gridSize; y++) {
+            for (let x = 0; x < gridSize; x++) {
+                const dx = x - bh_x;
+                const dy = y - bh_y;
+                const distSq = dx * dx + dy * dy;
+                if (distSq < bh_radius_sq) {
+                    potential[getIndex(x, y)] = 1 - params.bh_potential;
+                }
+            }
+        }
+    }
+
+    canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = Math.floor((e.clientX - rect.left) / rect.width * gridSize);
+        const y = Math.floor((e.clientY - rect.top) / rect.height * gridSize);
+        u[getIndex(x,y)] = 10.0; // Create a disturbance
+    });
+
+    window.updateSimulationParams = function(newParams) {
+        params = { ...params, ...newParams };
+        resetSimulation();
+    };
+
+    function animate() {
+        const c_sq = params.wave_speed; // Wave speed squared
+        const damping = params.damping;
+
+        // Wave equation simulation step
+        for (let y = 1; y < gridSize - 1; y++) {
+            for (let x = 1; x < gridSize - 1; x++) {
+                const idx = getIndex(x, y);
+                const laplacian = (
+                    u[getIndex(x + 1, y)] +
+                    u[getIndex(x - 1, y)] +
+                    u[getIndex(x, y + 1)] +
+                    u[getIndex(x, y - 1)]
+                ) - 4 * u[idx];
+
+                const pot = potential[idx];
+                const new_u = 2 * u[idx] - u_prev[idx] + c_sq * laplacian * pot;
+                u_prev[idx] = u[idx];
+                u[idx] = new_u * damping;
+            }
+        }
+
+        // Drawing
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const imageData = ctx.createImageData(rect.width * dpr, rect.height * dpr);
+        const data = imageData.data;
+        const cellWidth = rect.width / gridSize;
+        const cellHeight = rect.height / gridSize;
+
+        for (let y = 0; y < rect.height * dpr; y++) {
+            for (let x = 0; x < rect.width * dpr; x++) {
+                const gridX = Math.floor(x / (cellWidth * dpr));
+                const gridY = Math.floor(y / (cellHeight * dpr));
+                const val = u[getIndex(gridX, gridY)];
+
+                const r = Math.max(0, Math.min(255, 128 + val * 128));
+                const g = Math.max(0, Math.min(255, 128 + val * 10));
+                const b = Math.max(0, Math.min(255, 128 - val * 128));
+
+                const pixelIndex = (y * rect.width * dpr + x) * 4;
+                data[pixelIndex] = r;
+                data[pixelIndex + 1] = g;
+                data[pixelIndex + 2] = b;
+                data[pixelIndex + 3] = 255;
+            }
+        }
+        ctx.putImageData(imageData, 0, 0);
+
+        requestAnimationFrame(animate);
+    }
+
+    // Initial setup
+    params = {
+        bh_size: parseFloat(window.SIM_CONFIG.default1),
+        bh_potential: parseFloat(window.SIM_CONFIG.default2),
+        wave_speed: 0.2, // Not user-configurable for simplicity
+        damping: parseFloat(window.SIM_CONFIG.default3)
+    };
+
+    window.addEventListener('resize', resetSimulation);
+    resetSimulation();
+    animate();
+}
+</script>

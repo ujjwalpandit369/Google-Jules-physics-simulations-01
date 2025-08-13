@@ -1,0 +1,122 @@
+<!-- Simulation Content -->
+<canvas id="sim-canvas"></canvas>
+
+<!-- Simulation Script -->
+<script>
+{
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let nodes, params, center;
+    const maxNodes = 300;
+
+    function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.scale(dpr, dpr);
+    }
+
+    function resetSimulation() {
+        resizeCanvas();
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        center = { x: rect.width / 2, y: rect.height / 2 };
+        nodes = [{
+            x: center.x,
+            y: rect.height - 20,
+            parent: null,
+            active: true
+        }];
+    }
+
+    window.updateSimulationParams = function(newParams) {
+        params = { ...params, ...newParams };
+        resetSimulation();
+    };
+
+    function growTree() {
+        if (nodes.length >= maxNodes) return;
+
+        for (let i = nodes.length - 1; i >= 0; i--) {
+            const node = nodes[i];
+            if (!node.active) continue;
+
+            if (Math.random() < params.branch_prob) {
+                const angle_to_center = Math.atan2(center.y - node.y, center.x - node.x);
+                const angle = angle_to_center + (Math.random() - 0.5) * Math.PI;
+
+                const new_node = {
+                    x: node.x + Math.cos(angle) * 20,
+                    y: node.y + Math.sin(angle) * 20,
+                    parent: node,
+                    active: true,
+                };
+                nodes.push(new_node);
+
+                if (Math.random() > params.split_prob) {
+                    node.active = false;
+                }
+            } else {
+                 node.active = false;
+            }
+
+            // Stop if max nodes reached
+            if (nodes.length >= maxNodes) break;
+        }
+
+        // Ensure there's always at least one active node if we are not at max
+        const activeNodes = nodes.filter(n => n.active).length;
+        if (activeNodes === 0 && nodes.length < maxNodes) {
+            nodes[Math.floor(Math.random() * nodes.length)].active = true;
+        }
+    }
+
+    function animate() {
+        growTree();
+
+        // Drawing
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.lineWidth = 1;
+        for (const node of nodes) {
+            if (node.parent) {
+                ctx.beginPath();
+                ctx.moveTo(node.parent.x, node.parent.y);
+                ctx.lineTo(node.x, node.y);
+                ctx.stroke();
+            }
+        }
+
+        ctx.fillStyle = 'white';
+        for (const node of nodes) {
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, node.active ? 3 : 1.5, 0, 2 * Math.PI);
+            ctx.fill();
+        }
+
+        // Draw attractor
+        ctx.fillStyle = `rgba(255, 223, 186, ${params.attractor_strength})`;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, 10, 0, 2 * Math.PI);
+        ctx.fill();
+
+        requestAnimationFrame(animate);
+    }
+
+    // Initial setup
+    params = {
+        branch_prob: parseFloat(window.SIM_CONFIG.default1),
+        split_prob: parseFloat(window.SIM_CONFIG.default2),
+        attractor_strength: parseFloat(window.SIM_CONFIG.default3)
+    };
+
+    window.addEventListener('resize', resetSimulation);
+    resetSimulation();
+    animate();
+}
+</script>
